@@ -3,41 +3,14 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Login - PiHole Social Control</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
-    <style>
-        .input-group {
-            margin-bottom: 2rem;
-            text-align: left;
-        }
-
-        .input-field {
-            width: 100%;
-            padding: 1rem;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            background: rgba(0, 0, 0, 0.2);
-            color: white;
-            font-size: 1rem;
-            box-sizing: border-box;
-            outline: none;
-            transition: all 0.3s ease;
-        }
-
-        .input-field:focus {
-            border-color: #3b82f6;
-            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
-        }
-
-        .error-msg {
-            color: #ef4444;
-            margin-bottom: 1rem;
-            font-size: 0.9rem;
-        }
-    </style>
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='pwa.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#090d16">
 </head>
 
 <body>
@@ -45,22 +18,76 @@
         <div class="illustration-side">
             <img src="{{ url_for('static', filename='login-illustration.png') }}" alt="Social Control">
         </div>
-        <div class="container">
-            <h1><i class="fas fa-user-shield"></i> Welcome</h1>
-            <p class="subtitle">Please login to continue</p>
 
-            <form method="POST" action="/login">
+        <div class="container login-card">
+            <div class="login-badge">
+                <i class="fas fa-user-shield"></i>
+            </div>
+            <h1>Welcome</h1>
+            <p class="subtitle">Authenticate to manage network social filtering</p>
+
+            <form method="POST" action="/login" id="login-form">
                 {% if error %}
-                <div class="error-msg">{{ error }}</div>
-                {% endif %}
-                <div class="input-group">
-                    <input type="password" name="password" class="input-field" placeholder="Enter Password" required
-                        autofocus>
+                <div class="error-msg">
+                    <i class="fas fa-circle-exclamation"></i>
+                    <span>{{ error }}</span>
                 </div>
-                <button type="submit" class="toggle-btn">Login</button>
+                {% endif %}
+
+                <div class="input-group">
+                    <div class="input-wrapper">
+                        <i class="fas fa-lock input-icon-lead"></i>
+                        <input type="password" name="password" id="password-input" class="input-field"
+                            placeholder="Enter Admin Password" required autofocus autocomplete="current-password">
+                        <button type="button" id="toggle-password-btn" class="input-action-btn" title="Toggle password visibility"
+                            aria-label="Toggle password visibility">
+                            <i class="fas fa-eye" id="toggle-password-icon"></i>
+                        </button>
+                    </div>
+                    <div id="caps-warning" class="caps-warning" style="display: none;">
+                        <i class="fas fa-arrow-up"></i> Caps Lock is ON
+                    </div>
+                </div>
+
+                <button type="submit" class="toggle-btn auth-btn" id="login-submit-btn">
+                    <span>Unlock Dashboard</span>
+                    <i class="fas fa-arrow-right"></i>
+                </button>
             </form>
+
+            <div class="auth-footer">
+                <i class="fas fa-shield-halved"></i>
+                <span>Protected by Pi-hole FTL API</span>
+            </div>
         </div>
     </div>
+
+    <script>
+        // Password Visibility Toggle
+        const toggleBtn = document.getElementById('toggle-password-btn');
+        const passwordInput = document.getElementById('password-input');
+        const toggleIcon = document.getElementById('toggle-password-icon');
+
+        if (toggleBtn && passwordInput && toggleIcon) {
+            toggleBtn.addEventListener('click', () => {
+                const isPassword = passwordInput.getAttribute('type') === 'password';
+                passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+                toggleIcon.classList.toggle('fa-eye', !isPassword);
+                toggleIcon.classList.toggle('fa-eye-slash', isPassword);
+            });
+        }
+
+        // Caps Lock Warning Detection
+        const capsWarning = document.getElementById('caps-warning');
+        if (passwordInput && capsWarning) {
+            ['keydown', 'keyup'].forEach(eventType => {
+                passwordInput.addEventListener(eventType, (e) => {
+                    const isCaps = e.getModifierState && e.getModifierState('CapsLock');
+                    capsWarning.style.display = isCaps ? 'flex' : 'none';
+                });
+            });
+        }
+    </script>
 </body>
 
 </html>
