@@ -15,8 +15,14 @@ app = Flask(__name__)
 # Set secret key for sessions
 app.secret_key = os.getenv('FLASK_SECRET_KEY', 'default_secret_key') 
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=31) 
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 
 socketio = SocketIO(app, cors_allowed_origins="*")
+
+@socketio.on('connect')
+def handle_socketio_connect(auth=None):
+    if not session.get('logged_in'):
+        return False
 
 pihole = PiHoleClient()
 
@@ -64,3 +70,9 @@ def apple_touch_icon():
 @login_required
 def index():
     return render_template('index.html', client_ip=CLIENT_IP)
+
+
+@app.route('/services')
+@login_required
+def services():
+    return render_template('services.html')

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Services - PiHole Social Control</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='pwa.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#090d16">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/static/sw.js').then(reg => {
+                    console.log('SW registered!', reg);
+                }).catch(err => {
+                    console.log('SW registration failed: ', err);
+                });
+            });
+        }
+    </script>
+</head>
+
+<body class="services-page">
+    <div class="app-layout app-layout-services">
+        <!-- Top App Navigation Bar -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="brand-icon-wrapper">
+                    <i class="fas fa-shield-halved"></i>
+                </div>
+                <div>
+                    <div class="brand-title">Social Control</div>
+                    <div class="brand-subtitle">Pi-hole Defense</div>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <div id="connection-badge" class="connection-badge" title="WebSocket Live Synchronization Status">
+                    <span class="live-dot"></span>
+                    <span id="connection-text">Live Sync</span>
+                </div>
+                <button id="refresh-btn" class="nav-icon-btn" title="Refresh Services" aria-label="Refresh Services">
+                    <i class="fas fa-rotate"></i>
+                </button>
+                <a href="/logout" class="nav-btn-logout" title="Log out from session">
+                    <i class="fas fa-right-from-bracket"></i>
+                    <span>Logout</span>
+                </a>
+            </div>
+
+            <nav class="app-nav" aria-label="Primary">
+                <a href="/" class="nav-link">
+                    <i class="fas fa-gauge-high" aria-hidden="true"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="/services" class="nav-link active" aria-current="page">
+                    <i class="fas fa-sliders" aria-hidden="true"></i>
+                    <span>Services</span>
+                </a>
+            </nav>
+        </header>
+
+        <!-- Main Services Card -->
+        <main class="container services-card">
+            <div class="services-header">
+                <div class="services-heading">
+                    <h1><i class="fas fa-sliders"></i> Services</h1>
+                    <p class="subtitle services-subtitle">Choose which platforms belong to Pi-hole's Social group</p>
+                </div>
+                <div id="services-summary" class="services-summary-pill" aria-live="polite">
+                    Loading services...
+                </div>
+            </div>
+
+            <!-- Master Switch Status Banner -->
+            <div id="master-status-banner" class="master-status-banner loading" role="status" aria-live="polite">
+                <div class="master-banner-icon">
+                    <i id="master-status-icon" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                </div>
+                <div class="master-banner-copy">
+                    <div id="master-status-title" class="master-banner-title">Checking Master Switch...</div>
+                    <div id="master-status-text" class="master-banner-text">Communicating with Pi-hole FTL engine</div>
+                </div>
+            </div>
+
+            <!-- Search & Category Controls -->
+            <div class="services-toolbar">
+                <div class="search-input-wrapper">
+                    <i class="fas fa-magnifying-glass search-icon" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        id="service-search"
+                        class="service-search-input"
+                        placeholder="Search services or categories..."
+                        aria-label="Search services"
+                        autocomplete="off"
+                    >
+                </div>
+
+                <div id="category-filters" class="category-filters" role="group" aria-label="Filter by category">
+                    <button type="button" class="category-pill active" data-category="All" aria-pressed="true">All</button>
+                    <button type="button" class="category-pill" data-category="Social Media" aria-pressed="false">Social Media</button>
+                    <button type="button" class="category-pill" data-category="Video / Streaming" aria-pressed="false">Video / Streaming</button>
+                    <button type="button" class="category-pill" data-category="Messaging" aria-pressed="false">Messaging</button>
+                    <button type="button" class="category-pill" data-category="Gaming" aria-pressed="false">Gaming</button>
+                </div>
+            </div>
+
+            <!-- Loading State -->
+            <div id="services-loading" class="services-state-box">
+                <i class="fas fa-spinner fa-spin services-state-icon" aria-hidden="true"></i>
+                <p class="services-state-text">Loading services from Pi-hole...</p>
+            </div>
+
+            <!-- Error State -->
+            <div id="services-error" class="services-error-banner" role="alert" hidden>
+                <div class="services-error-content">
+                    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                    <span id="services-error-message">Unable to load services from Pi-hole.</span>
+                </div>
+                <button type="button" id="services-retry-btn" class="services-retry-btn">
+                    <i class="fas fa-rotate" aria-hidden="true"></i>
+                    <span>Retry</span>
+                </button>
+            </div>
+
+            <!-- Empty Filter State -->
+            <div id="services-empty" class="services-state-box" hidden>
+                <i class="fas fa-magnifying-glass services-state-icon" aria-hidden="true"></i>
+                <p class="services-state-text">No services match your current search or category filter.</p>
+            </div>
+
+            <!-- Grouped Services List -->
+            <div id="services-list" class="services-list"></div>
+        </main>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="{{ url_for('static', filename='services.js') }}?v=3"></script>
+</body>
+
+</html>

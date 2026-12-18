@@ -1,8 +1,9 @@
-const CACHE_NAME = 'pihole-control-v2';
+const CACHE_NAME = 'pihole-control-v3';
 const ASSETS = [
     '/',
     '/static/style.css',
     '/static/script.js',
+    '/static/services.js',
     '/static/favicon.png',
     '/static/manifest.json'
 ];
