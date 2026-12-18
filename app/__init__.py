@@ -70,3 +70,9 @@ def apple_touch_icon():
 @login_required
 def index():
     return render_template('index.html', client_ip=CLIENT_IP)
+
+
+@app.route('/services')
+@login_required
+def services():
+    return render_template('services.html')

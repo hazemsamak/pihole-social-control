@@ -6,8 +6,9 @@ let lastKnownStatus = null;
 let isInitialLoad = true;
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Initial fetch of current status
+    // Initial fetch of current status and active services summary (isolated)
     updateStatus();
+    updateServicesSummary();
 
     // Initialize Socket.io connection for real-time synchronization
     initSocketIO();
@@ -17,6 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (document.visibilityState === 'visible') {
             console.log('App active - refreshing status');
             updateStatus();
+            updateServicesSummary();
         }
     });
 
@@ -25,7 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (refreshBtn) {
         refreshBtn.addEventListener('click', () => {
             refreshBtn.classList.add('spinning');
-            updateStatus().finally(() => {
+            Promise.allSettled([updateStatus(), updateServicesSummary()]).finally(() => {
                 setTimeout(() => refreshBtn.classList.remove('spinning'), 600);
             });
         });
@@ -33,7 +35,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Setup Keyboard Shortcut (Spacebar toggles control)
     document.addEventListener('keydown', (e) => {
-        if (e.code === 'Space' && !['INPUT', 'BUTTON', 'TEXTAREA', 'A'].includes(document.activeElement.tagName)) {
+        const activeTag = document.activeElement && document.activeElement.tagName;
+        if (e.code === 'Space' && !['INPUT', 'BUTTON', 'TEXTAREA', 'A'].includes(activeTag)) {
             e.preventDefault();
             toggleStatus();
         }
@@ -62,6 +65,7 @@ function initSocketIO() {
             connectionText.textContent = 'Live Sync';
         }
         updateStatus(); // Sync status on every connection/reconnection
+        updateServicesSummary(); // Independently sync active services count
     });
 
     socket.on('disconnect', () => {
@@ -87,6 +91,71 @@ function initSocketIO() {
             applyStatusUI(data.status);
         }
     });
+
+    socket.on('service_change', (data) => {
+        console.log('Received service change broadcast:', data);
+        if (data && typeof data.active_count === 'number') {
+            applyFilterGroupCount(data.active_count);
+        }
+    });
+}
+
+/**
+ * Updates the Dashboard Filter Group telemetry tile with live active-service count.
+ * Degrades cleanly to "Social" when count is unavailable.
+ */
+function applyFilterGroupCount(activeCount) {
+    const filterGroupValue = document.getElementById('filter-group-value');
+    if (!filterGroupValue) return;
+
+    if (typeof activeCount === 'number' && Number.isFinite(activeCount) && activeCount >= 0) {
+        filterGroupValue.textContent = `Social · ${activeCount} active`;
+    } else {
+        filterGroupValue.textContent = 'Social';
+    }
+}
+
+/**
+ * Fetches active service count independently so errors never affect master status/toggle.
+ */
+async function updateServicesSummary() {
+    try {
+        const response = await fetch('/api/v1/services');
+
+        if (response.status === 401) {
+            window.location.href = '/login';
+            return;
+        }
+
+        if (!response.ok) {
+            applyFilterGroupCount(null);
+            return;
+        }
+
+        const data = await response.json();
+        if (data && typeof data.active_count === 'number') {
+            applyFilterGroupCount(data.active_count);
+        } else {
+            applyFilterGroupCount(null);
+        }
+    } catch (error) {
+        console.warn('Unable to fetch active services summary:', error);
+        applyFilterGroupCount(null);
+    }
+}
+
+/**
+ * Safely sets an icon + text label inside a button span without innerHTML.
+ */
+function setButtonLabel(container, iconName, labelText) {
+    while (container.firstChild) {
+        container.removeChild(container.firstChild);
+    }
+    const icon = document.createElement('i');
+    icon.className = `fas ${iconName}`;
+    const text = document.createTextNode(` ${labelText}`);
+    container.appendChild(icon);
+    container.appendChild(text);
 }
 
 /**
@@ -137,7 +206,7 @@ function applyStatusUI(status) {
         if (statusDetail) statusDetail.textContent = 'Social media access is restricted on target devices.';
 
         // Button action to unblock
-        btnText.innerHTML = '<i class="fas fa-lock-open"></i> Unblock Access';
+        setButtonLabel(btnText, 'fa-lock-open', 'Unblock Access');
         mainBtn.setAttribute('data-action', 'unblock');
         mainBtn.classList.add('btn-action-unblock');
 
@@ -157,7 +226,7 @@ function applyStatusUI(status) {
         if (statusDetail) statusDetail.textContent = 'Social media platforms are currently accessible.';
 
         // Button action to block
-        btnText.innerHTML = '<i class="fas fa-lock"></i> Block Access';
+        setButtonLabel(btnText, 'fa-lock', 'Block Access');
         mainBtn.setAttribute('data-action', 'block');
         mainBtn.classList.add('btn-action-block');
 
@@ -264,19 +333,29 @@ async function toggleStatus() {
 }
 
 /**
- * Toast Notification System
+ * Toast Notification System (XSS-safe DOM construction via textContent)
  */
 function showToast(message, type = 'info', iconClass = 'fa-circle-info') {
     const container = document.getElementById('toast-container');
     if (!container) return;
 
-    const toast = document.createElement('div');
-    toast.className = `toast toast-${type}`;
-    toast.innerHTML = `
-        <i class="fas ${iconClass} toast-icon"></i>
-        <span>${message}</span>
-    `;
+    const safeType = ['info', 'success', 'error'].includes(type) ? type : 'info';
+    const safeIcon = (typeof iconClass === 'string' && /^fa-[a-z0-9-]+$/.test(iconClass))
+        ? iconClass
+        : 'fa-circle-info';
 
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${safeType}`;
+
+    const iconEl = document.createElement('i');
+    iconEl.className = `fas ${safeIcon} toast-icon`;
+    iconEl.setAttribute('aria-hidden', 'true');
+
+    const textEl = document.createElement('span');
+    textEl.textContent = String(message == null ? '' : message);
+
+    toast.appendChild(iconEl);
+    toast.appendChild(textEl);
     container.appendChild(toast);
 
     setTimeout(() => {
